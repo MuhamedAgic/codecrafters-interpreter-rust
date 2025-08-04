@@ -42,6 +42,9 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                 }
 
                 for token in scanner.tokens.iter() {
+                    if token.token_type == TokenType::Comment {
+                        break; // ignore rest of the line
+                    }
                     println!("{}", token);
                 }
             }

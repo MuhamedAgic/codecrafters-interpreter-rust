@@ -1,27 +1,8 @@
 use std::io::Write;
 
 
-#[derive(Debug)]
-pub struct Scanner {
-    pub had_error: bool,
-    pub(crate) tokens: Vec<Token>,
-    pub(crate) source: Vec<char>,
-    pub start: usize,
-    pub curr: usize,
-    pub(crate) line: u32
-}
-
-
-#[derive(Debug)]
-pub struct Token {
-    token_type: TokenType,
-    lexeme: String,
-    line: u32
-}
-
-
-#[derive(Debug)]
-enum TokenType {
+#[derive(Debug, Eq, PartialEq)]
+pub enum TokenType {
     // single char tokens
     LeftParen,
     RightParen,
@@ -68,8 +49,29 @@ enum TokenType {
     Var,
     While,
     Eof,
+
+    // other
+    Comment
 }
 
+#[derive(Debug)]
+pub struct Scanner {
+    pub had_error: bool,
+    pub tokens: Vec<Token>,
+    pub source: Vec<char>,
+    pub start: usize,
+    pub curr_char_idx: usize,
+    pub line: u32
+}
+
+
+#[derive(Debug)]
+pub struct Token {
+    pub token_type: TokenType,
+    pub lexeme: String,
+    pub line: u32,
+    pub pos: u32 // char pos in line
+}
 
 impl Scanner {
     pub(crate) fn new(content: String) -> Self {
@@ -78,14 +80,14 @@ impl Scanner {
             tokens: Vec::new(),
             source: content.chars().collect(),
             start: 0,
-            curr: 0,
+            curr_char_idx: 0,
             line: 1
         }
     }
 
 
     pub fn scan(&mut self) -> Result<(), String>{
-        while self.curr < self.source.len() {
+        while self.curr_char_idx < self.source.len() {
             self.get_next_token();
         }
 
@@ -96,26 +98,27 @@ impl Scanner {
     }
 
     fn get_next_char(&mut self) -> char {
-        let curr_char = self.source[self.curr];
-        self.curr += 1;
+        let curr_char = self.source[self.curr_char_idx];
+        self.curr_char_idx += 1;
         curr_char
     }
 
     fn add_token(&mut self, token_type: TokenType) {
-        let text = String::from_iter(&self.source[self.start..self.curr]);
+        let text = String::from_iter(&self.source[self.start..self.curr_char_idx]);
         let token = Token {
             token_type: token_type,
             lexeme: text,
-            line: self.line
+            line: self.line,
+            pos: self.curr_char_idx as u32
         };
         self.tokens.push(token);
     }
 
     fn match_next(&mut self, expected: char) -> bool {
-        if self.curr >= self.source.len() || expected != self.source[self.curr] {
+        if self.curr_char_idx >= self.source.len() || expected != self.source[self.curr_char_idx] {
             return false;
         }
-        self.curr += 1;
+        self.curr_char_idx += 1;
         true
     }
 
@@ -147,13 +150,21 @@ impl Scanner {
                 true => self.add_token(TokenType::GreaterEqual),
                 false => self.add_token(TokenType::Greater),
             },
-            '/' => self.add_token(TokenType::Slash),
+            '/' => match self.match_next('/') {
+                true => self.add_token(TokenType::Comment),
+                false => self.add_token(TokenType::Slash),
+            },
             '.' => self.add_token(TokenType::Dot),
             other_char => {
-                self.report_error(
-                    self.line,
-                    format!("Unexpected character: {other_char}"),
-                );
+                if let Some(token) = self.tokens.iter().find(|t| t.token_type == TokenType::Comment) {
+                    if self.curr_char_idx < token.pos as usize {
+                        // if an unexpected token is found before the comment
+                        self.report_error(
+                            self.line,
+                            format!("Unexpected character: {other_char}"),
+                        );
+                    }
+                }
             }
         }
     }
