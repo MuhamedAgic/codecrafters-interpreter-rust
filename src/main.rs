@@ -35,9 +35,12 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
             let mut error = false;
             let mut scanner = Scanner::new(file_contents.clone());
             for (line_nr, line) in file_contents.lines().enumerate() {
+                // reset func?
+                scanner.tokens.clear(); // elke token heeft een line dus dit is misschien niet nodig
                 scanner.source = line.chars().collect();
                 scanner.line = line_nr as u32 + 1;
-                scanner.tokens.clear();
+                scanner.curr_char_idx = 0;
+                scanner.start = 0;
                 if let Err(error_msg) = scanner.scan() {
                    error = true; 
                 }
