@@ -219,18 +219,21 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                 println!("EOF  null");
                 return Ok(())
             }
-
+            
             let mut scanner = Scanner::new(file_contents.clone());
             for (line_nr, line) in file_contents.lines().enumerate() {
                 scanner.source = line.chars().collect();
                 scanner.line = line_nr as u32 + 1;
-                scanner.scan();
+                if let Err(error_msg) = scanner.scan() {
+                    return Err(format!("Error while scanning file {}: {}", filename, error_msg));
+                }
 
                 for token in scanner.tokens.iter() {
                     println!("{}", token);
                 }
             }
             println!("EOF  null");
+            
             Ok(())
         }
         _ => {
