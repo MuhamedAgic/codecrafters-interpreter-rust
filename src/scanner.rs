@@ -164,6 +164,11 @@ impl Scanner {
                             format!("Unexpected character: {other_char}"),
                         );
                     }
+                } else {
+                    self.report_error(
+                        self.line,
+                        format!("Unexpected character: {other_char}"),
+                    );
                 }
             }
         }
