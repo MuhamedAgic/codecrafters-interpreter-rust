@@ -97,17 +97,21 @@ impl Scanner {
         }
     }
 
-    fn get_next_char(&mut self) -> char {
+    fn get_next_char(&mut self) -> Option<char> {
+        if self.curr_char_idx >= self.source.len() {
+            return None;
+        }
+        
         let curr_char = self.source[self.curr_char_idx];
         self.curr_char_idx += 1;
-        curr_char
+        Some(curr_char)
     }
 
-    fn add_token(&mut self, token_type: TokenType) {
+    fn add_token(&mut self, token_type: TokenType, lexeme_text: &str) {
         let text = String::from_iter(&self.source[self.start..self.curr_char_idx]);
         let token = Token {
             token_type: token_type,
-            lexeme: text,
+            lexeme: lexeme_text.to_string(),
             line: self.line,
             pos: self.curr_char_idx as u32
         };
@@ -125,41 +129,60 @@ impl Scanner {
 
     fn get_next_token(&mut self) {
         match self.get_next_char() {
-            '(' => self.add_token(TokenType::LeftParen),
-            ')' => self.add_token(TokenType::RightParen),
-            '{' => self.add_token(TokenType::LeftBrace),
-            '}' => self.add_token(TokenType::RightBrace),
-            ';' => self.add_token(TokenType::Semicolon),
-            ',' => self.add_token(TokenType::Comma),
-            '+' => self.add_token(TokenType::Plus),
-            '-' => self.add_token(TokenType::Minus),
-            '*' => self.add_token(TokenType::Star),
-            '!' => match self.match_next('=') {
-                true => self.add_token(TokenType::BangEqual),
-                false => self.add_token(TokenType::Bang),
+            Some('(') => self.add_token(TokenType::LeftParen, "("),
+            Some(')') => self.add_token(TokenType::RightParen, ")"),
+            Some('{') => self.add_token(TokenType::LeftBrace, "{"),
+            Some('}') => self.add_token(TokenType::RightBrace, "}"),
+            Some(';') => self.add_token(TokenType::Semicolon, ";"),
+            Some(',') => self.add_token(TokenType::Comma, ","),
+            Some('+') => self.add_token(TokenType::Plus, "+"),
+            Some('-') => self.add_token(TokenType::Minus, "-"),
+            Some('*') => self.add_token(TokenType::Star, "*"),
+            Some('!') => match self.match_next('=') {
+                true => self.add_token(TokenType::BangEqual, "!="),
+                false => self.add_token(TokenType::Bang, "!"),
             },
-            '=' => match self.match_next('=') {
-                true => self.add_token(TokenType::EqualEqual),
-                false => self.add_token(TokenType::Equal),
+            Some('=') => match self.match_next('=') {
+                true => self.add_token(TokenType::EqualEqual, "=="),
+                false => self.add_token(TokenType::Equal, "="),
             },
-            '<' => match self.match_next('=') {
-                true => self.add_token(TokenType::LessEqual),
-                false => self.add_token(TokenType::Less),
+            Some('<') => match self.match_next('=') {
+                true => self.add_token(TokenType::LessEqual, "<="),
+                false => self.add_token(TokenType::Less, "<"),
             },
-            '>' => match self.match_next('=') {
-                true => self.add_token(TokenType::GreaterEqual),
-                false => self.add_token(TokenType::Greater),
+            Some('>') => match self.match_next('=') {
+                true => self.add_token(TokenType::GreaterEqual, ">="),
+                false => self.add_token(TokenType::Greater, ">"),
             },
-            '/' => match self.match_next('/') {
-                true => self.add_token(TokenType::Comment),
-                false => self.add_token(TokenType::Slash),
+            Some('/') => match self.match_next('/') {
+                true => self.add_token(TokenType::Comment, "//"),
+                false => self.add_token(TokenType::Slash, "/"),
             },
-            '.' => self.add_token(TokenType::Dot),
-            other_char => {
+            Some('.') => self.add_token(TokenType::Dot, "."),
+            Some('"') => {
+                if self.source.iter().filter(|c| **c == '"').count() % 2 != 0 {
+                    self.report_error(
+                        self.line,
+                        "Unterminated string.".to_string(),
+                    );
+                }
+                self.start = self.curr_char_idx;
+                let mut string = String::new();
+                while !self.match_next('"') {
+                    if let Some(next_char) = self.get_next_char() {
+                        string.push(next_char);
+                    } else { 
+                        // report error?
+                        return;
+                    }
+                }
+                self.add_token(TokenType::String, &string);
+            }
+            Some(other_char) => {
                 if other_char.is_ascii_whitespace() {
                     return; // ignore whitespace
                 }
-                
+
                 if let Some(token) = self.tokens.iter().find(|t| t.token_type == TokenType::Comment) {
                     if self.curr_char_idx < token.pos as usize {
                         // if an unexpected token is found before the comment
@@ -174,6 +197,9 @@ impl Scanner {
                         format!("Unexpected character: {other_char}"),
                     );
                 }
+            },
+            None => {
+                eprintln!("Could not get next char :(");
             }
         }
     }
@@ -209,6 +235,7 @@ impl std::fmt::Display for Token {
             TokenType::Greater => write!(f, "GREATER > null"),
             TokenType::Slash => write!(f, "SLASH / null"),
             TokenType::Dot => write!(f, "DOT . null"),
+            TokenType::String => write!(f, "STRING \"{}\" {}", self.lexeme, self.lexeme),
             _ => write!(f, "unimplemented"),
         }
     }

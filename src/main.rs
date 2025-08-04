@@ -31,7 +31,7 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                 println!("EOF  null");
                 return Ok(())
             }
-            
+
             let mut error = false;
             let mut scanner = Scanner::new(file_contents.clone());
             for (line_nr, line) in file_contents.lines().enumerate() {
@@ -42,7 +42,7 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                 scanner.curr_char_idx = 0;
                 scanner.start = 0;
                 if let Err(error_msg) = scanner.scan() {
-                   error = true; 
+                   error = true;
                 }
 
                 for token in scanner.tokens.iter() {
@@ -53,7 +53,7 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                 }
             }
             println!("EOF  null");
-            
+
             if error {
                 return Err(format!("Error while scanning file {}", filename));
             }
