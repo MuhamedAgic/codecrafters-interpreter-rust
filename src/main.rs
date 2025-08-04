@@ -37,6 +37,7 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
             for (line_nr, line) in file_contents.lines().enumerate() {
                 scanner.source = line.chars().collect();
                 scanner.line = line_nr as u32 + 1;
+                scanner.tokens.clear();
                 if let Err(error_msg) = scanner.scan() {
                    error = true; 
                 }
