@@ -1,10 +1,9 @@
 use std::env;
 use std::fs;
 use std::io::{self, Write};
-
-
-// The scanner takes in raw source code as a series of characters and groups it into 
-// a series of chunks we call tokens. 
+use std::process::exit;
+// The scanner takes in raw source code as a series of characters and groups it into
+// a series of chunks we call tokens.
 // These are the meaningful “words” and “punctuation” that make up the language’s grammar.
 
 //  Each of these blobs of characters is called a lexeme.
@@ -47,7 +46,7 @@ enum TokenType {
     SEMICOLON,
     SLASH,
     STAR,
-    
+
     // one or two char tokens
     BANG,
     BANG_EQUAL,
@@ -57,12 +56,12 @@ enum TokenType {
     GREATER_EQUAL,
     LESS,
     LESS_EQUAL,
-    
+
     // literals
     IDENTIFIER,
     STRING,
     NUMBER,
-    
+
     // keywords
     AND,
     CLASS,
@@ -80,35 +79,37 @@ enum TokenType {
     TRUE,
     VAR,
     WHILE,
-    
+
     // other
     EOF,
     UNKNOWN // for now
 }
 
 
-fn get_token_type(c: &str) -> TokenType {
+fn get_token_type(c: &str) -> Result<TokenType, String> {
     match c {
-        "(" => TokenType::LEFT_PAREN,
-        ")" => TokenType::RIGHT_PAREN,
-        "{" => TokenType::LEFT_BRACE,
-        "}" => TokenType::RIGHT_BRACE,
-        "[" => TokenType::LEFT_BRACKET,
-        "]" => TokenType::RIGHT_BRACKET,
-        "," => TokenType::COMMA,
-        "." => TokenType::DOT,
-        ";" => TokenType::SEMICOLON,
-        "-" => TokenType::MINUS,
-        "+" => TokenType::PLUS,
-        "*" => TokenType::STAR,
-        _ => TokenType::UNKNOWN
+        "(" => Ok(TokenType::LEFT_PAREN),
+        ")" => Ok(TokenType::RIGHT_PAREN),
+        "{" => Ok(TokenType::LEFT_BRACE),
+        "}" => Ok(TokenType::RIGHT_BRACE),
+        // "[" => Ok(TokenType::LEFT_BRACKET),
+        // "]" => Ok(TokenType::RIGHT_BRACKET),
+        "," => Ok(TokenType::COMMA),
+        "." => Ok(TokenType::DOT),
+        ";" => Ok(TokenType::SEMICOLON),
+        "-" => Ok(TokenType::MINUS),
+        "+" => Ok(TokenType::PLUS),
+        "*" => Ok(TokenType::STAR),
+        "/" => Ok(TokenType::SLASH),
+        _ => Err(format!("Unknown token type {}", c))
     }
 }
 
 
-fn process_file(command: &str, filename: &str) {
+fn process_file(command: &str, filename: &str) -> Result<(), String> {
     match command {
         "tokenize" => {
+            let mut errors_present = false;
             // You can use print statements as follows for debugging, they'll be visible when running tests.
             writeln!(io::stderr(), "Logs from your program will appear here!").unwrap();
 
@@ -118,32 +119,49 @@ fn process_file(command: &str, filename: &str) {
             });
 
             // Uncomment this block to pass the first stage
-            if !file_contents.is_empty() {
+            if file_contents.is_empty() {
+                return Err(String::from("EOF  null"));
+            }
+
+            for (line_nr, line) in file_contents.lines().enumerate() {
                 let chars = file_contents.chars().collect::<Vec<char>>();
                 for char in chars {
-                    println!("{:?} {} null", get_token_type(char.to_string().as_ref()), char);
+                    if let Ok(token_type) = get_token_type(char.to_string().as_ref()) {
+                        println!("{:?} {} null", token_type, char);
+                    } else {
+                        eprintln!("[line {}] Error: Unexpected character: {}", line_nr, char);
+                        errors_present = true;
+                    }
                 }
                 println!("EOF  null");
+            }
+            if errors_present {
+                Err(format!("Failed to tokenize file {}", filename))
             } else {
-                println!("EOF  null");
+                Ok(())
             }
         }
         _ => {
-            writeln!(io::stderr(), "Unknown command: {}", command).unwrap();
-            return;
+            Err(format!("Unknown command {}", command))
         }
     }
 }
+
 
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() < 3 {
         writeln!(io::stderr(), "Usage: {} tokenize <filename>", args[0]).unwrap();
-        return;
+        exit(1);
     }
 
     let command = &args[1];
     let filename = &args[2];
 
-    process_file(command, filename);
+    if let Err(result) = process_file(command, filename) {
+        eprintln!("{}", result);
+        exit(65);
+    }
+    
+    exit(0);
 }
