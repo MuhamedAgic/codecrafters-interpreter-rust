@@ -98,8 +98,6 @@ impl Scanner {
             self.get_next_token();
         }
         
-        println!("EOF  null");
-        
         match self.had_error {
             false => Ok(()),
             true => Err(String::from("Scanning error")),
@@ -232,7 +230,7 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                     println!("{}", token);
                 }
             }
-            
+            println!("EOF  null");
             Ok(())
         }
         _ => {
