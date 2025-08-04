@@ -156,6 +156,10 @@ impl Scanner {
             },
             '.' => self.add_token(TokenType::Dot),
             other_char => {
+                if other_char.is_ascii_whitespace() {
+                    return; // ignore whitespace
+                }
+                
                 if let Some(token) = self.tokens.iter().find(|t| t.token_type == TokenType::Comment) {
                     if self.curr_char_idx < token.pos as usize {
                         // if an unexpected token is found before the comment
