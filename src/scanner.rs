@@ -108,7 +108,6 @@ impl Scanner {
     }
 
     fn add_token(&mut self, token_type: TokenType, lexeme_text: &str) {
-        let text = String::from_iter(&self.source[self.start..self.curr_char_idx]);
         let token = Token {
             token_type: token_type,
             lexeme: lexeme_text.to_string(),
@@ -118,12 +117,16 @@ impl Scanner {
         self.tokens.push(token);
     }
 
-    fn match_next(&mut self, expected: char) -> bool {
-        if self.curr_char_idx >= self.source.len() || expected != self.source[self.curr_char_idx] {
-            return false;
+    fn match_next(&mut self, expected: char) -> Option<bool> {
+        if self.curr_char_idx >= self.source.len() {
+            return None;
+        }
+        
+        if expected != self.source[self.curr_char_idx] {
+            return Some(false);
         }
         self.curr_char_idx += 1;
-        true
+        Some(true)
     }
 
 
@@ -138,45 +141,46 @@ impl Scanner {
             Some('+') => self.add_token(TokenType::Plus, "+"),
             Some('-') => self.add_token(TokenType::Minus, "-"),
             Some('*') => self.add_token(TokenType::Star, "*"),
-            Some('!') => match self.match_next('=') {
+            Some('!') => match self.match_next('=').unwrap_or(false) {
                 true => self.add_token(TokenType::BangEqual, "!="),
                 false => self.add_token(TokenType::Bang, "!"),
             },
-            Some('=') => match self.match_next('=') {
+            Some('=') => match self.match_next('=').unwrap_or(false) {
                 true => self.add_token(TokenType::EqualEqual, "=="),
                 false => self.add_token(TokenType::Equal, "="),
             },
-            Some('<') => match self.match_next('=') {
+            Some('<') => match self.match_next('=').unwrap_or(false) {
                 true => self.add_token(TokenType::LessEqual, "<="),
                 false => self.add_token(TokenType::Less, "<"),
             },
-            Some('>') => match self.match_next('=') {
+            Some('>') => match self.match_next('=').unwrap_or(false) {
                 true => self.add_token(TokenType::GreaterEqual, ">="),
                 false => self.add_token(TokenType::Greater, ">"),
             },
-            Some('/') => match self.match_next('/') {
+            Some('/') => match self.match_next('/').unwrap_or(false) {
                 true => self.add_token(TokenType::Comment, "//"),
                 false => self.add_token(TokenType::Slash, "/"),
             },
             Some('.') => self.add_token(TokenType::Dot, "."),
             Some('"') => {
-                if self.source.iter().filter(|c| **c == '"').count() % 2 != 0 {
-                    self.report_error(
-                        self.line,
-                        "Unterminated string.".to_string(),
-                    );
-                }
-                self.start = self.curr_char_idx;
                 let mut string = String::new();
-                while !self.match_next('"') {
-                    if let Some(next_char) = self.get_next_char() {
-                        string.push(next_char);
-                    } else { 
-                        // report error?
-                        return;
+                loop {
+                    if self.curr_char_idx >= self.source.len() {
+                        self.report_error(self.line, "Unterminated string.".to_string());
+                        break;
+                    }
+
+                    let current_char = self.source[self.curr_char_idx];
+
+                    if current_char == '"' {
+                        self.curr_char_idx += 1; // consume closing quote
+                        self.add_token(TokenType::String, &string);
+                        break;
+                    } else {
+                        string.push(current_char);
+                        self.curr_char_idx += 1;
                     }
                 }
-                self.add_token(TokenType::String, &string);
             }
             Some(other_char) => {
                 if other_char.is_ascii_whitespace() {
