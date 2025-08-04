@@ -2,23 +2,22 @@ use std::env;
 use std::fs;
 use std::io::{self, Write};
 use std::process::exit;
+
 // The scanner takes in raw source code as a series of characters and groups it into
 // a series of chunks we call tokens.
 // These are the meaningful “words” and “punctuation” that make up the language’s grammar.
 
 //  Each of these blobs of characters is called a lexeme.
 
-#[derive(Debug)]
-struct LoxInterpreter {
-    scanner: Scanner,
-    had_error: bool
-}
-
 
 #[derive(Debug)]
 struct Scanner {
-    filename: String,
-    tokens: Vec<Token>
+    had_error: bool,
+    tokens: Vec<Token>,
+    source: Vec<char>,
+    start: usize,
+    curr: usize,
+    line: u32
 }
 
 
@@ -26,82 +25,182 @@ struct Scanner {
 struct Token {
     token_type: TokenType,
     lexeme: String,
-    line: usize
+    line: u32
 }
 
 
 #[derive(Debug)]
 enum TokenType {
     // single char tokens
-    LEFT_PAREN,
-    RIGHT_PAREN,
-    LEFT_BRACE,
-    RIGHT_BRACE,
-    LEFT_BRACKET,
-    RIGHT_BRACKET,
-    COMMA,
-    DOT,
-    MINUS,
-    PLUS,
-    SEMICOLON,
-    SLASH,
-    STAR,
+    LeftParen,
+    RightParen,
+    LeftBrace,
+    RightBrace,
+    Comma,
+    Dot,
+    Minus,
+    Plus,
+    Semicolon,
+    Slash,
+    Star,
 
-    // one or two char tokens
-    BANG,
-    BANG_EQUAL,
-    EQUAL,
-    EQUAL_EQUAL,
-    GREATER,
-    GREATER_EQUAL,
-    LESS,
-    LESS_EQUAL,
+    // One or two char tokens
+    Bang,
+    BangEqual,
+    Equal,
+    EqualEqual,
+    Greater,
+    GreaterEqual,
+    Less,
+    LessEqual,
 
-    // literals
-    IDENTIFIER,
-    STRING,
-    NUMBER,
+    // Literals
+    Identifier,
+    String,
+    Number,
 
-    // keywords
-    AND,
-    CLASS,
-    ELSE,
-    FALSE,
-    FUNCTION,
-    FOR,
-    IF,
-    NIL,
-    OR,
-    PRINT,
-    RETURN,
-    SUPER,
-    THIS,
-    TRUE,
-    VAR,
-    WHILE,
-
-    // other
-    EOF,
-    UNKNOWN // for now
+    // Keywords
+    And,
+    Class,
+    Else,
+    False,
+    Fun,
+    For,
+    If,
+    Nil,
+    Or,
+    Print,
+    Return,
+    Super,
+    This,
+    True,
+    Var,
+    While,
+    Eof,
 }
 
 
-fn get_token_type(c: &str) -> Result<TokenType, String> {
-    match c {
-        "(" => Ok(TokenType::LEFT_PAREN),
-        ")" => Ok(TokenType::RIGHT_PAREN),
-        "{" => Ok(TokenType::LEFT_BRACE),
-        "}" => Ok(TokenType::RIGHT_BRACE),
-        // "[" => Ok(TokenType::LEFT_BRACKET),
-        // "]" => Ok(TokenType::RIGHT_BRACKET),
-        "," => Ok(TokenType::COMMA),
-        "." => Ok(TokenType::DOT),
-        ";" => Ok(TokenType::SEMICOLON),
-        "-" => Ok(TokenType::MINUS),
-        "+" => Ok(TokenType::PLUS),
-        "*" => Ok(TokenType::STAR),
-        "/" => Ok(TokenType::SLASH),
-        _ => Err(format!("Unknown token type {}", c))
+impl Scanner {
+    fn new(content: String) -> Self {
+        Self {
+            had_error: false,
+            tokens: Vec::new(),
+            source: content.chars().collect(),
+            start: 0,
+            curr: 0,
+            line: 1
+        }
+    }
+
+
+    fn scan(&mut self) -> Result<(), String>{
+        while self.curr < self.source.len() {
+            self.get_next_token();
+        }
+        
+        println!("EOF  null");
+        
+        match self.had_error {
+            false => Ok(()),
+            true => Err(String::from("Scanning error")),
+        }
+    }
+
+    fn get_next_char(&mut self) -> char {
+        let curr_char = self.source[self.curr];
+        self.curr += 1;
+        curr_char
+    }
+    
+    fn add_token(&mut self, token_type: TokenType) {
+        let text = String::from_iter(&self.source[self.start..self.curr]);
+        let token = Token {
+            token_type: token_type,
+            lexeme: text,
+            line: self.line
+        };
+        self.tokens.push(token);
+    }
+
+    fn match_next(&mut self, expected: char) -> bool {
+        if self.curr >= self.source.len() || expected != self.source[self.curr] {
+            return false;
+        }
+        self.curr += 1;
+        true
+    }
+
+
+    fn get_next_token(&mut self) {
+        match self.get_next_char() {
+            '(' => self.add_token(TokenType::LeftParen),
+            ')' => self.add_token(TokenType::RightParen),
+            '{' => self.add_token(TokenType::LeftBrace),
+            '}' => self.add_token(TokenType::RightBrace),
+            ';' => self.add_token(TokenType::Semicolon),
+            ',' => self.add_token(TokenType::Comma),
+            '+' => self.add_token(TokenType::Plus),
+            '-' => self.add_token(TokenType::Minus),
+            '*' => self.add_token(TokenType::Star),
+            '!' => match self.match_next('=') {
+                true => self.add_token(TokenType::BangEqual),
+                false => self.add_token(TokenType::Bang),
+            },
+            '=' => match self.match_next('=') {
+                true => self.add_token(TokenType::EqualEqual),
+                false => self.add_token(TokenType::Equal),
+            },
+            '<' => match self.match_next('=') {
+                true => self.add_token(TokenType::LessEqual),
+                false => self.add_token(TokenType::Less),
+            },
+            '>' => match self.match_next('=') {
+                true => self.add_token(TokenType::GreaterEqual),
+                false => self.add_token(TokenType::Greater),
+            },
+            '/' => self.add_token(TokenType::Slash),
+            '.' => self.add_token(TokenType::Dot),
+            other_char => {
+                self.report_error(
+                    self.line,
+                    format!("Unexpected character: {other_char}"),
+                );
+            }
+        }
+    }
+    
+    
+    fn report_error(&mut self, line: u32, msg: String) {
+        self.had_error = true;
+        eprintln!("[line {line}] Error: {msg}");
+    }
+    
+}
+
+
+impl std::fmt::Display for Token {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match &self.token_type {
+            TokenType::LeftParen => write!(f, "LEFT_PAREN ( null"),
+            TokenType::RightParen => write!(f, "RIGHT_PAREN ) null"),
+            TokenType::LeftBrace => write!(f, "LEFT_BRACE {{ null"),
+            TokenType::RightBrace => write!(f, "RIGHT_BRACE }} null"),
+            TokenType::Semicolon => write!(f, "SEMICOLON ; null"),
+            TokenType::Comma => write!(f, "COMMA , null"),
+            TokenType::Plus => write!(f, "PLUS + null"),
+            TokenType::Minus => write!(f, "MINUS - null"),
+            TokenType::Star => write!(f, "STAR * null"),
+            TokenType::BangEqual => write!(f, "BANG_EQUAL != null"),
+            TokenType::Equal => write!(f, "EQUAL = null"),
+            TokenType::EqualEqual => write!(f, "EQUAL_EQUAL == null"),
+            TokenType::LessEqual => write!(f, "LESS_EQUAL <= null"),
+            TokenType::GreaterEqual => write!(f, "GREATER_EQUAL >= null"),
+            TokenType::Less => write!(f, "LESS < null"),
+            TokenType::Greater => write!(f, "GREATER > null"),
+            TokenType::Slash => write!(f, "SLASH / null"),
+            TokenType::Dot => write!(f, "DOT . null"),
+            _ => write!(f, "unimplemented"),
+        }
     }
 }
 
@@ -109,7 +208,6 @@ fn get_token_type(c: &str) -> Result<TokenType, String> {
 fn process_file(command: &str, filename: &str) -> Result<(), String> {
     match command {
         "tokenize" => {
-            let mut errors_present = false;
             // You can use print statements as follows for debugging, they'll be visible when running tests.
             writeln!(io::stderr(), "Logs from your program will appear here!").unwrap();
 
@@ -124,23 +222,18 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                 return Ok(())
             }
 
+            let mut scanner = Scanner::new(file_contents.clone());
             for (line_nr, line) in file_contents.lines().enumerate() {
-                let chars = file_contents.chars().collect::<Vec<char>>();
-                for char in chars {
-                    if let Ok(token_type) = get_token_type(char.to_string().as_ref()) {
-                        println!("{:?} {} null", token_type, char);
-                    } else {
-                        eprintln!("[line {}] Error: Unexpected character: {}", line_nr + 1, char);
-                        errors_present = true;
-                    }
+                scanner.source = line.chars().collect();
+                scanner.line = line_nr as u32 + 1;
+                scanner.scan();
+
+                for token in scanner.tokens.iter() {
+                    println!("{}", token);
                 }
-                println!("EOF  null");
             }
-            if errors_present {
-                Err(format!("Failed to tokenize file {}", filename))
-            } else {
-                Ok(())
-            }
+            
+            Ok(())
         }
         _ => {
             Err(format!("Unknown command {}", command))
@@ -163,6 +256,6 @@ fn main() {
         eprintln!("{}", result);
         exit(65);
     }
-    
+
     exit(0);
 }
