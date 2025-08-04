@@ -123,7 +123,7 @@ fn process_file(command: &str, filename: &str) {
                 for char in chars {
                     println!("{:?} {} null", get_token_type(char.to_string().as_ref()), char);
                 }
-                println!("EOF null");
+                println!("EOF  null");
             } else {
                 panic!("Scanner not implemented");
             }
