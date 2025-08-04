@@ -125,7 +125,7 @@ fn process_file(command: &str, filename: &str) {
                 }
                 println!("EOF  null");
             } else {
-                panic!("Scanner not implemented");
+                println!("EOF  null");
             }
         }
         _ => {
