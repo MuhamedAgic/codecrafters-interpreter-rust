@@ -129,7 +129,7 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                     if let Ok(token_type) = get_token_type(char.to_string().as_ref()) {
                         println!("{:?} {} null", token_type, char);
                     } else {
-                        eprintln!("[line {}] Error: Unexpected character: {}", line_nr, char);
+                        eprintln!("[line {}] Error: Unexpected character: {}", line_nr + 1, char);
                         errors_present = true;
                     }
                 }
