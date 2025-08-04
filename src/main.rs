@@ -120,7 +120,8 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
 
             // Uncomment this block to pass the first stage
             if file_contents.is_empty() {
-                return Err(String::from("EOF  null"));
+                return Ok(())
+                // println!("EOF  null");
             }
 
             for (line_nr, line) in file_contents.lines().enumerate() {
