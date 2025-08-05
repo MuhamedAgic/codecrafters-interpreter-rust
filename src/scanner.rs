@@ -217,8 +217,10 @@ impl Scanner {
                 break;
             }
         }
-        if !identifier.is_empty() {
+        if !identifier.is_empty() && (identifier.chars().all(char::is_alphanumeric) || identifier.contains('_')) {
             self.add_token(TokenType::Identifier, &identifier);
+        } else {
+            self.report_error(self.line, format!("Unexpected character: {identifier}"));
         }
     }
     
