@@ -93,7 +93,7 @@ pub struct Token {
     pub token_type: TokenType,
     pub lexeme: String,
     pub line: u32,
-    pub pos: u32 // char pos in line
+    pub char_pos: u32 // char pos in line
     // add literal?
 }
 
@@ -136,7 +136,7 @@ impl Scanner {
             token_type: token_type,
             lexeme: lexeme_text.to_string(),
             line: self.line,
-            pos: self.curr_char_idx as u32
+            char_pos: self.curr_char_idx as u32
         };
         self.tokens.push(token);
     }
@@ -262,25 +262,20 @@ impl Scanner {
             Some(other_char) => {
                 if other_char.is_ascii_whitespace() {
                     return; // ignore whitespace
+                }
+
+                if let Some(token) = self.tokens.iter().find(|t| t.token_type == TokenType::Comment) {
+                    if self.curr_char_idx < token.char_pos as usize {
+                        // if an unexpected token is found before the comment
+                        self.report_error(
+                            self.line,
+                            format!("Unexpected character: {other_char}"),
+                        );
+                    }
                 } else {
                     // scan for identifiers
                     self.add_identifier_token(other_char);
                 }
-
-                // if let Some(token) = self.tokens.iter().find(|t| t.token_type == TokenType::Comment) {
-                //     if self.curr_char_idx < token.pos as usize {
-                //         // if an unexpected token is found before the comment
-                //         self.report_error(
-                //             self.line,
-                //             format!("Unexpected character: {other_char}"),
-                //         );
-                //     }
-                // } else {
-                //     self.report_error(
-                //         self.line,
-                //         format!("Unexpected character: {other_char}"),
-                //     );
-                // }
             },
             None => {
                 eprintln!("Could not get next char :(");
