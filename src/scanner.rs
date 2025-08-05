@@ -102,7 +102,7 @@ impl Scanner {
         if self.curr_char_idx >= self.source.len() {
             return None;
         }
-        
+
         let curr_char = self.source[self.curr_char_idx];
         self.curr_char_idx += 1;
         Some(curr_char)
@@ -122,7 +122,7 @@ impl Scanner {
         if self.curr_char_idx >= self.source.len() {
             return None;
         }
-        
+
         if expected != self.source[self.curr_char_idx] {
             return Some(false);
         }
@@ -280,7 +280,7 @@ impl std::fmt::Display for Token {
                             }
                         }
                     } else {
-                        literal = self.lexeme.clone();
+                        literal = self.lexeme.clone().trim().to_string();
                     }
                 }
                 write!(f, "NUMBER {} {}", self.lexeme, literal)
