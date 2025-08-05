@@ -144,7 +144,7 @@ impl Scanner {
             Some('-') => self.add_token(TokenType::Minus, "-"),
             Some('*') => self.add_token(TokenType::Star, "*"),
             Some('.') => self.add_token(TokenType::Dot, "."),
-            Some('0'..'9') => {
+            Some('0'..='9') => {
                 let mut number = String::from(next_char.unwrap());
                 let mut dot_count = 0;
                 loop {
