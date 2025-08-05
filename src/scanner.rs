@@ -71,6 +71,7 @@ pub struct Token {
     pub lexeme: String,
     pub line: u32,
     pub pos: u32 // char pos in line
+    // add literal?
 }
 
 impl Scanner {
@@ -131,7 +132,8 @@ impl Scanner {
 
 
     fn get_next_token(&mut self) {
-        match self.get_next_char() {
+        let next_char = self.get_next_char();
+        match  next_char {
             Some('(') => self.add_token(TokenType::LeftParen, "("),
             Some(')') => self.add_token(TokenType::RightParen, ")"),
             Some('{') => self.add_token(TokenType::LeftBrace, "{"),
@@ -141,6 +143,33 @@ impl Scanner {
             Some('+') => self.add_token(TokenType::Plus, "+"),
             Some('-') => self.add_token(TokenType::Minus, "-"),
             Some('*') => self.add_token(TokenType::Star, "*"),
+            Some('.') => self.add_token(TokenType::Dot, "."),
+            Some('0'..'9') => {
+                let mut number = String::from(next_char.unwrap());
+                let mut dot_count = 0;
+                loop {
+                    if self.curr_char_idx >= self.source.len() {
+                        self.add_token(TokenType::Number, &number);
+                        break;
+                    }
+                    let current_char = self.source[self.curr_char_idx];
+                    if current_char.is_ascii_digit() || current_char == '.' {
+                        if current_char == '.' {
+                            dot_count += 1;
+                        }
+                        if dot_count > 1 {
+                            self.add_token(TokenType::Number, &number);
+                            break; // cant have more than 1 dot in number, and dont consume this dot
+                        }
+                        number.push(current_char);
+                        self.curr_char_idx += 1;
+                    } else {
+                        self.curr_char_idx += 1; // consume closing quote
+                        self.add_token(TokenType::Number, &number);
+                        break;
+                    }
+                }
+            },
             Some('!') => match self.match_next('=').unwrap_or(false) {
                 true => self.add_token(TokenType::BangEqual, "!="),
                 false => self.add_token(TokenType::Bang, "!"),
@@ -161,7 +190,6 @@ impl Scanner {
                 true => self.add_token(TokenType::Comment, "//"),
                 false => self.add_token(TokenType::Slash, "/"),
             },
-            Some('.') => self.add_token(TokenType::Dot, "."),
             Some('"') => {
                 let mut string = String::new();
                 loop {
@@ -240,6 +268,23 @@ impl std::fmt::Display for Token {
             TokenType::Slash => write!(f, "SLASH / null"),
             TokenType::Dot => write!(f, "DOT . null"),
             TokenType::String => write!(f, "STRING \"{}\" {}", self.lexeme, self.lexeme),
+            TokenType::Number => {
+                let mut literal = String::new();
+                if self.lexeme.chars().all(|c| c.is_ascii_digit()) {
+                    literal = format!("{}.0", self.lexeme);
+                } else {
+                    if self.lexeme.contains(".") {
+                        if let Some((first, second)) = self.lexeme.split_once('.') {
+                            if second.chars().all(|c| c == '0') {
+                                literal = format!("{}.0", first);
+                            }
+                        }
+                    } else {
+                        literal = self.lexeme.clone();
+                    }
+                }
+                write!(f, "NUMBER {} {}", self.lexeme, literal)
+            },
             _ => write!(f, "unimplemented"),
         }
     }
