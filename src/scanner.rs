@@ -1,5 +1,6 @@
+use std::collections::HashMap;
 use std::io::Write;
-
+use once_cell::sync::Lazy;
 
 #[derive(Debug, Eq, PartialEq)]
 pub enum TokenType {
@@ -53,6 +54,28 @@ pub enum TokenType {
     // other
     Comment
 }
+
+pub static RESERVED_KEYWORDS: Lazy<HashMap<&'static str, TokenType>> = Lazy::new(|| {
+    use TokenType::*;
+    let mut m = HashMap::new();
+    m.insert("and", And);
+    m.insert("class", Class);
+    m.insert("else", Else);
+    m.insert("false", False);
+    m.insert("fun", Fun);
+    m.insert("for", For);
+    m.insert("if", If);
+    m.insert("nil", Nil);
+    m.insert("or", Or);
+    m.insert("print", Print);
+    m.insert("return", Return);
+    m.insert("super", Super);
+    m.insert("this", This);
+    m.insert("true", True);
+    m.insert("var", Var);
+    m.insert("while", While);
+    m
+});
 
 #[derive(Debug)]
 pub struct Scanner {
@@ -131,6 +154,74 @@ impl Scanner {
     }
 
 
+    fn add_numeric_token(&mut self, start_char: char) {
+        let mut number = String::from(start_char);
+        let mut dot_count = 0;
+        loop {
+            if self.curr_char_idx >= self.source.len() {
+                self.add_token(TokenType::Number, &number);
+                break;
+            }
+            let current_char = self.source[self.curr_char_idx];
+            if current_char.is_ascii_digit() || current_char == '.' {
+                if current_char == '.' {
+                    dot_count += 1;
+                }
+                if dot_count > 1 {
+                    self.add_token(TokenType::Number, &number);
+                    break; // cant have more than 1 dot in number, and dont consume this dot
+                }
+                number.push(current_char);
+                self.curr_char_idx += 1;
+            } else {
+                self.add_token(TokenType::Number, &number);
+                break;
+            }
+        }
+    }
+    
+    fn add_string_token(&mut self) {
+        let mut string = String::new();
+        loop {
+            if self.curr_char_idx >= self.source.len() {
+                self.report_error(self.line, "Unterminated string.".to_string());
+                break;
+            }
+
+            let current_char = self.source[self.curr_char_idx];
+
+            if current_char == '"' {
+                self.curr_char_idx += 1; // consume closing quote
+                self.add_token(TokenType::String, &string);
+                break;
+            } else {
+                string.push(current_char);
+                self.curr_char_idx += 1;
+            }
+        }
+    }
+
+    fn add_identifier_token(&mut self, first_char: char) {
+        let mut identifier = String::from(first_char);
+        loop {
+            if self.curr_char_idx >= self.source.len() {
+                break;
+            }
+
+            let current_char = self.source[self.curr_char_idx];
+
+            if current_char.is_alphanumeric() || current_char == '_' {
+                identifier.push(current_char);
+                self.curr_char_idx += 1;
+            } else {
+                break;
+            }
+        }
+        if !identifier.is_empty() {
+            self.add_token(TokenType::Identifier, &identifier);
+        }
+    }
+    
     fn get_next_token(&mut self) {
         let next_char = self.get_next_char();
         match  next_char {
@@ -144,31 +235,8 @@ impl Scanner {
             Some('-') => self.add_token(TokenType::Minus, "-"),
             Some('*') => self.add_token(TokenType::Star, "*"),
             Some('.') => self.add_token(TokenType::Dot, "."),
-            Some('0'..='9') => {
-                let mut number = String::from(next_char.unwrap());
-                let mut dot_count = 0;
-                loop {
-                    if self.curr_char_idx >= self.source.len() {
-                        self.add_token(TokenType::Number, &number);
-                        break;
-                    }
-                    let current_char = self.source[self.curr_char_idx];
-                    if current_char.is_ascii_digit() || current_char == '.' {
-                        if current_char == '.' {
-                            dot_count += 1;
-                        }
-                        if dot_count > 1 {
-                            self.add_token(TokenType::Number, &number);
-                            break; // cant have more than 1 dot in number, and dont consume this dot
-                        }
-                        number.push(current_char);
-                        self.curr_char_idx += 1;
-                    } else {
-                        self.add_token(TokenType::Number, &number);
-                        break;
-                    }
-                }
-            },
+            Some('0'..='9') => self.add_numeric_token(next_char.unwrap()),
+            Some('"') => self.add_string_token(),
             Some('!') => match self.match_next('=').unwrap_or(false) {
                 true => self.add_token(TokenType::BangEqual, "!="),
                 false => self.add_token(TokenType::Bang, "!"),
@@ -189,45 +257,28 @@ impl Scanner {
                 true => self.add_token(TokenType::Comment, "//"),
                 false => self.add_token(TokenType::Slash, "/"),
             },
-            Some('"') => {
-                let mut string = String::new();
-                loop {
-                    if self.curr_char_idx >= self.source.len() {
-                        self.report_error(self.line, "Unterminated string.".to_string());
-                        break;
-                    }
-
-                    let current_char = self.source[self.curr_char_idx];
-
-                    if current_char == '"' {
-                        self.curr_char_idx += 1; // consume closing quote
-                        self.add_token(TokenType::String, &string);
-                        break;
-                    } else {
-                        string.push(current_char);
-                        self.curr_char_idx += 1;
-                    }
-                }
-            }
             Some(other_char) => {
                 if other_char.is_ascii_whitespace() {
                     return; // ignore whitespace
+                } else {
+                    // scan for identifiers
+                    self.add_identifier_token(other_char);
                 }
 
-                if let Some(token) = self.tokens.iter().find(|t| t.token_type == TokenType::Comment) {
-                    if self.curr_char_idx < token.pos as usize {
-                        // if an unexpected token is found before the comment
-                        self.report_error(
-                            self.line,
-                            format!("Unexpected character: {other_char}"),
-                        );
-                    }
-                } else {
-                    self.report_error(
-                        self.line,
-                        format!("Unexpected character: {other_char}"),
-                    );
-                }
+                // if let Some(token) = self.tokens.iter().find(|t| t.token_type == TokenType::Comment) {
+                //     if self.curr_char_idx < token.pos as usize {
+                //         // if an unexpected token is found before the comment
+                //         self.report_error(
+                //             self.line,
+                //             format!("Unexpected character: {other_char}"),
+                //         );
+                //     }
+                // } else {
+                //     self.report_error(
+                //         self.line,
+                //         format!("Unexpected character: {other_char}"),
+                //     );
+                // }
             },
             None => {
                 eprintln!("Could not get next char :(");
@@ -267,6 +318,7 @@ impl std::fmt::Display for Token {
             TokenType::Slash => write!(f, "SLASH / null"),
             TokenType::Dot => write!(f, "DOT . null"),
             TokenType::String => write!(f, "STRING \"{}\" {}", self.lexeme, self.lexeme),
+            TokenType::Identifier => write!(f, "IDENTIFIER {} null", self.lexeme),
             TokenType::Number => {
                 let mut literal = String::new();
                 if self.lexeme.chars().all(|c| c.is_ascii_digit()) {
