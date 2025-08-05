@@ -275,12 +275,15 @@ impl std::fmt::Display for Token {
                 } else {
                     if self.lexeme.contains(".") {
                         if let Some((first, second)) = self.lexeme.split_once('.') {
-                            if second.chars().all(|c| c == '0') {
+                            let trimmed_frac = second.trim_end_matches('0');
+                            if second.chars().all(|c| c == '0') || trimmed_frac.is_empty() {
                                 literal = format!("{}.0", first);
+                            } else { 
+                                literal = format!("{}.{}", first, trimmed_frac);
                             }
                         }
                     } else {
-                        literal = self.lexeme.clone().trim().to_string();
+                        literal = self.lexeme.clone();
                     }
                 }
                 write!(f, "NUMBER {} {}", self.lexeme, literal)
