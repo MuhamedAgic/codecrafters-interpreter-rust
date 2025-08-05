@@ -164,7 +164,6 @@ impl Scanner {
                         number.push(current_char);
                         self.curr_char_idx += 1;
                     } else {
-                        self.curr_char_idx += 1; // consume closing quote
                         self.add_token(TokenType::Number, &number);
                         break;
                     }
