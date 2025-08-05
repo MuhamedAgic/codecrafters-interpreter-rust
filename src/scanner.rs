@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::io::Write;
 use once_cell::sync::Lazy;
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug, Eq, PartialEq, Copy, Clone)]
 pub enum TokenType {
     // single char tokens
     LeftParen,
@@ -62,8 +62,8 @@ pub static RESERVED_KEYWORDS: Lazy<HashMap<&'static str, TokenType>> = Lazy::new
     m.insert("class", Class);
     m.insert("else", Else);
     m.insert("false", False);
-    m.insert("fun", Fun);
     m.insert("for", For);
+    m.insert("fun", Fun);
     m.insert("if", If);
     m.insert("nil", Nil);
     m.insert("or", Or);
@@ -217,13 +217,17 @@ impl Scanner {
                 break;
             }
         }
-        if !identifier.is_empty() && (identifier.chars().all(char::is_alphanumeric) || identifier.contains('_')) {
-            self.add_token(TokenType::Identifier, &identifier);
+        if !identifier.is_empty() && identifier.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            if let Some(&keyword_token) = RESERVED_KEYWORDS.get(identifier.as_str()) {
+                self.add_token(keyword_token, &identifier);
+            } else {
+                self.add_token(TokenType::Identifier, &identifier);
+            }
         } else {
             self.report_error(self.line, format!("Unexpected character: {identifier}"));
         }
     }
-    
+
     fn get_next_token(&mut self) {
         let next_char = self.get_next_char();
         match  next_char {
@@ -316,6 +320,22 @@ impl std::fmt::Display for Token {
             TokenType::Dot => write!(f, "DOT . null"),
             TokenType::String => write!(f, "STRING \"{}\" {}", self.lexeme, self.lexeme),
             TokenType::Identifier => write!(f, "IDENTIFIER {} null", self.lexeme),
+            TokenType::And => write!(f, "AND and null"),
+            TokenType::Class => write!(f, "CLASS class null"),
+            TokenType::Else => write!(f, "ELSE else null"),
+            TokenType::False => write!(f, "FALSE false null"),
+            TokenType::For => write!(f, "FOR for null"),
+            TokenType::Fun => write!(f, "FUN fun null"),
+            TokenType::If => write!(f, "IF if null"),
+            TokenType::Nil => write!(f, "NIL nil null"),
+            TokenType::Or => write!(f, "OR or null"),
+            TokenType::Print => write!(f, "PRINT print null"),
+            TokenType::Return => write!(f, "RETURN return null"),
+            TokenType::Super => write!(f, "SUPER super null"),
+            TokenType::This => write!(f, "THIS this null"),
+            TokenType::True => write!(f, "TRUE true null"),
+            TokenType::Var => write!(f, "VAR var null"),
+            TokenType::While => write!(f, "WHILE while null"),
             TokenType::Number => {
                 let mut literal = String::new();
                 if self.lexeme.chars().all(|c| c.is_ascii_digit()) {
