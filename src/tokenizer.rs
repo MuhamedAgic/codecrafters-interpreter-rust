@@ -93,31 +93,29 @@ pub struct Token {
     pub token_type: TokenType,
     pub lexeme: String,
     pub line: u32,
-    pub char_pos: u32 // char pos in line
-    // add literal?
+    pub char_pos: u32, // char pos in line
+    pub literal: String
 }
 
-impl Token {
-    fn print_number(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result{
-        let mut literal = String::new();
-        if self.lexeme.chars().all(|c| c.is_ascii_digit()) {
-            literal = format!("{}.0", self.lexeme);
-        } else {
-            if self.lexeme.contains(".") {
-                if let Some((first, second)) = self.lexeme.split_once('.') {
-                    let trimmed_frac = second.trim_end_matches('0');
-                    if second.chars().all(|c| c == '0') || trimmed_frac.is_empty() {
-                        literal = format!("{}.0", first);
-                    } else {
-                        literal = format!("{}.{}", first, trimmed_frac);
-                    }
+fn get_numeric_literal(number_lexeme: &str) -> String {
+    let mut literal = String::new();
+    if number_lexeme.chars().all(|c| c.is_ascii_digit()) {
+        literal = format!("{}.0", number_lexeme);
+    } else {
+        if number_lexeme.contains(".") {
+            if let Some((first, second)) = number_lexeme.split_once('.') {
+                let trimmed_frac = second.trim_end_matches('0');
+                if second.chars().all(|c| c == '0') || trimmed_frac.is_empty() {
+                    literal = format!("{}.0", first);
+                } else {
+                    literal = format!("{}.{}", first, trimmed_frac);
                 }
-            } else {
-                literal = self.lexeme.clone();
             }
+        } else {
+            literal = number_lexeme.to_string();
         }
-        write!(f, "NUMBER {} {}", self.lexeme, literal)
     }
+    literal
 }
 
 impl Tokenizer {
@@ -154,12 +152,13 @@ impl Tokenizer {
         Some(curr_char)
     }
 
-    fn add_token(&mut self, token_type: TokenType, lexeme_text: &str) {
+    fn add_token(&mut self, token_type: TokenType, lexeme_text: &str, literal_text: &str) {
         let token = Token {
             token_type: token_type,
             lexeme: lexeme_text.to_string(),
             line: self.line,
-            char_pos: self.curr_char_idx as u32
+            char_pos: self.curr_char_idx as u32,
+            literal: literal_text.to_string()
         };
         self.tokens.push(token);
     }
@@ -182,7 +181,8 @@ impl Tokenizer {
         let mut dot_count = 0;
         loop {
             if self.curr_char_idx >= self.source.len() {
-                self.add_token(TokenType::Number, &number);
+                let literal = get_numeric_literal(&number);
+                self.add_token(TokenType::Number, &number, &literal);
                 break;
             }
             let current_char = self.source[self.curr_char_idx];
@@ -191,13 +191,15 @@ impl Tokenizer {
                     dot_count += 1;
                 }
                 if dot_count > 1 {
-                    self.add_token(TokenType::Number, &number);
+                    let literal = get_numeric_literal(&number);
+                    self.add_token(TokenType::Number, &number, &literal);
                     break; // cant have more than 1 dot in number, and dont consume this dot
                 }
                 number.push(current_char);
                 self.curr_char_idx += 1;
             } else {
-                self.add_token(TokenType::Number, &number);
+                let literal = get_numeric_literal(&number);
+                self.add_token(TokenType::Number, &number, &literal);
                 break;
             }
         }
@@ -215,7 +217,7 @@ impl Tokenizer {
 
             if current_char == '"' {
                 self.curr_char_idx += 1; // consume closing quote
-                self.add_token(TokenType::String, &string);
+                self.add_token(TokenType::String, &string, &string);
                 break;
             } else {
                 string.push(current_char);
@@ -242,9 +244,9 @@ impl Tokenizer {
         }
         if !identifier.is_empty() && identifier.chars().all(|c| c.is_alphanumeric() || c == '_') {
             if let Some(&keyword_token) = RESERVED_KEYWORDS.get(identifier.as_str()) {
-                self.add_token(keyword_token, &identifier);
+                self.add_token(keyword_token, &identifier, "null");
             } else {
-                self.add_token(TokenType::Identifier, &identifier);
+                self.add_token(TokenType::Identifier, &identifier, "null");
             }
         } else {
             self.report_error(self.line, format!("Unexpected character: {identifier}"));
@@ -254,37 +256,37 @@ impl Tokenizer {
     fn get_next_token(&mut self) {
         let next_char = self.get_next_char();
         match  next_char {
-            Some('(') => self.add_token(TokenType::LeftParen, "("),
-            Some(')') => self.add_token(TokenType::RightParen, ")"),
-            Some('{') => self.add_token(TokenType::LeftBrace, "{"),
-            Some('}') => self.add_token(TokenType::RightBrace, "}"),
-            Some(';') => self.add_token(TokenType::Semicolon, ";"),
-            Some(',') => self.add_token(TokenType::Comma, ","),
-            Some('+') => self.add_token(TokenType::Plus, "+"),
-            Some('-') => self.add_token(TokenType::Minus, "-"),
-            Some('*') => self.add_token(TokenType::Star, "*"),
-            Some('.') => self.add_token(TokenType::Dot, "."),
+            Some('(') => self.add_token(TokenType::LeftParen, "(", "null"),
+            Some(')') => self.add_token(TokenType::RightParen, ")", "null"),
+            Some('{') => self.add_token(TokenType::LeftBrace, "{", "null"),
+            Some('}') => self.add_token(TokenType::RightBrace, "}", "null"),
+            Some(';') => self.add_token(TokenType::Semicolon, ";", "null"),
+            Some(',') => self.add_token(TokenType::Comma, ",","null"),
+            Some('+') => self.add_token(TokenType::Plus, "+", "null"),
+            Some('-') => self.add_token(TokenType::Minus, "-", "null"),
+            Some('*') => self.add_token(TokenType::Star, "*", "null"),
+            Some('.') => self.add_token(TokenType::Dot, ".", "null"),
             Some('0'..='9') => self.add_numeric_token(next_char.unwrap()),
             Some('"') => self.add_string_token(),
             Some('!') => match self.match_next('=').unwrap_or(false) {
-                true => self.add_token(TokenType::BangEqual, "!="),
-                false => self.add_token(TokenType::Bang, "!"),
+                true => self.add_token(TokenType::BangEqual, "!=", "null"),
+                false => self.add_token(TokenType::Bang, "!", "null"),
             },
             Some('=') => match self.match_next('=').unwrap_or(false) {
-                true => self.add_token(TokenType::EqualEqual, "=="),
-                false => self.add_token(TokenType::Equal, "="),
+                true => self.add_token(TokenType::EqualEqual, "==", "null"),
+                false => self.add_token(TokenType::Equal, "=", "null"),
             },
             Some('<') => match self.match_next('=').unwrap_or(false) {
-                true => self.add_token(TokenType::LessEqual, "<="),
-                false => self.add_token(TokenType::Less, "<"),
+                true => self.add_token(TokenType::LessEqual, "<=", "null"),
+                false => self.add_token(TokenType::Less, "<", "null"),
             },
             Some('>') => match self.match_next('=').unwrap_or(false) {
-                true => self.add_token(TokenType::GreaterEqual, ">="),
-                false => self.add_token(TokenType::Greater, ">"),
+                true => self.add_token(TokenType::GreaterEqual, ">=", "null"),
+                false => self.add_token(TokenType::Greater, ">", "null"),
             },
             Some('/') => match self.match_next('/').unwrap_or(false) {
-                true => self.add_token(TokenType::Comment, "//"),
-                false => self.add_token(TokenType::Slash, "/"),
+                true => self.add_token(TokenType::Comment, "//", "null"),
+                false => self.add_token(TokenType::Slash, "/", "null"),
             },
             Some(other_char) => {
                 if other_char.is_ascii_whitespace() {
@@ -362,7 +364,7 @@ impl std::fmt::Display for Token {
             TokenType::True => write!(f, "TRUE {} null", self.lexeme),
             TokenType::Var => write!(f, "VAR {} null", self.lexeme),
             TokenType::While => write!(f, "WHILE {} null", self.lexeme),
-            TokenType::Number => self.print_number(f),
+            TokenType::Number => write!(f, "NUMBER {} {}", self.lexeme, self.literal),
             _ => write!(f, "unimplemented"),
         }
     }
