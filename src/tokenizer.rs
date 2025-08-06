@@ -78,7 +78,7 @@ pub static RESERVED_KEYWORDS: Lazy<HashMap<&'static str, TokenType>> = Lazy::new
 });
 
 #[derive(Debug)]
-pub struct Scanner {
+pub struct Tokenizer {
     pub had_error: bool,
     pub tokens: Vec<Token>,
     pub source: Vec<char>,
@@ -97,8 +97,31 @@ pub struct Token {
     // add literal?
 }
 
-impl Scanner {
-    pub(crate) fn new(content: String) -> Self {
+impl Token {
+    fn print_number(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result{
+        let mut literal = String::new();
+        if self.lexeme.chars().all(|c| c.is_ascii_digit()) {
+            literal = format!("{}.0", self.lexeme);
+        } else {
+            if self.lexeme.contains(".") {
+                if let Some((first, second)) = self.lexeme.split_once('.') {
+                    let trimmed_frac = second.trim_end_matches('0');
+                    if second.chars().all(|c| c == '0') || trimmed_frac.is_empty() {
+                        literal = format!("{}.0", first);
+                    } else {
+                        literal = format!("{}.{}", first, trimmed_frac);
+                    }
+                }
+            } else {
+                literal = self.lexeme.clone();
+            }
+        }
+        write!(f, "NUMBER {} {}", self.lexeme, literal)
+    }
+}
+
+impl Tokenizer {
+    pub fn new(content: String) -> Self {
         Self {
             had_error: false,
             tokens: Vec::new(),
@@ -292,6 +315,9 @@ impl Scanner {
         self.had_error = true;
         eprintln!("[line {line}] Error: {msg}");
     }
+    
+    
+    
 
 }
 
@@ -299,63 +325,44 @@ impl Scanner {
 impl std::fmt::Display for Token {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match &self.token_type {
-            TokenType::LeftParen => write!(f, "LEFT_PAREN ( null"),
-            TokenType::RightParen => write!(f, "RIGHT_PAREN ) null"),
-            TokenType::LeftBrace => write!(f, "LEFT_BRACE {{ null"),
-            TokenType::RightBrace => write!(f, "RIGHT_BRACE }} null"),
-            TokenType::Semicolon => write!(f, "SEMICOLON ; null"),
-            TokenType::Comma => write!(f, "COMMA , null"),
-            TokenType::Plus => write!(f, "PLUS + null"),
-            TokenType::Minus => write!(f, "MINUS - null"),
-            TokenType::Star => write!(f, "STAR * null"),
-            TokenType::Bang => write!(f, "BANG ! null"),
-            TokenType::BangEqual => write!(f, "BANG_EQUAL != null"),
-            TokenType::Equal => write!(f, "EQUAL = null"),
-            TokenType::EqualEqual => write!(f, "EQUAL_EQUAL == null"),
-            TokenType::LessEqual => write!(f, "LESS_EQUAL <= null"),
-            TokenType::GreaterEqual => write!(f, "GREATER_EQUAL >= null"),
-            TokenType::Less => write!(f, "LESS < null"),
-            TokenType::Greater => write!(f, "GREATER > null"),
-            TokenType::Slash => write!(f, "SLASH / null"),
-            TokenType::Dot => write!(f, "DOT . null"),
+            TokenType::LeftParen => write!(f, "LEFT_PAREN {} null", self.lexeme),
+            TokenType::RightParen => write!(f, "RIGHT_PAREN {} null", self.lexeme),
+            TokenType::LeftBrace => write!(f, "LEFT_BRACE {} null", self.lexeme),
+            TokenType::RightBrace => write!(f, "RIGHT_BRACE {} null", self.lexeme),
+            TokenType::Semicolon => write!(f, "SEMICOLON {} null", self.lexeme),
+            TokenType::Comma => write!(f, "COMMA {} null", self.lexeme),
+            TokenType::Plus => write!(f, "PLUS {} null", self.lexeme),
+            TokenType::Minus => write!(f, "MINUS {} null", self.lexeme),
+            TokenType::Star => write!(f, "STAR {} null", self.lexeme),
+            TokenType::Bang => write!(f, "BANG {} null", self.lexeme),
+            TokenType::BangEqual => write!(f, "BANG_EQUAL {} null", self.lexeme),
+            TokenType::Equal => write!(f, "EQUAL {} null", self.lexeme),
+            TokenType::EqualEqual => write!(f, "EQUAL_EQUAL {} null", self.lexeme),
+            TokenType::LessEqual => write!(f, "LESS_EQUAL {} null", self.lexeme),
+            TokenType::GreaterEqual => write!(f, "GREATER_EQUAL {} null", self.lexeme),
+            TokenType::Less => write!(f, "LESS {} null", self.lexeme),
+            TokenType::Greater => write!(f, "GREATER {} null", self.lexeme),
+            TokenType::Slash => write!(f, "SLASH {} null", self.lexeme),
+            TokenType::Dot => write!(f, "DOT {} null", self.lexeme),
             TokenType::String => write!(f, "STRING \"{}\" {}", self.lexeme, self.lexeme),
             TokenType::Identifier => write!(f, "IDENTIFIER {} null", self.lexeme),
-            TokenType::And => write!(f, "AND and null"),
-            TokenType::Class => write!(f, "CLASS class null"),
-            TokenType::Else => write!(f, "ELSE else null"),
-            TokenType::False => write!(f, "FALSE false null"),
-            TokenType::For => write!(f, "FOR for null"),
-            TokenType::Fun => write!(f, "FUN fun null"),
-            TokenType::If => write!(f, "IF if null"),
-            TokenType::Nil => write!(f, "NIL nil null"),
-            TokenType::Or => write!(f, "OR or null"),
-            TokenType::Print => write!(f, "PRINT print null"),
-            TokenType::Return => write!(f, "RETURN return null"),
-            TokenType::Super => write!(f, "SUPER super null"),
-            TokenType::This => write!(f, "THIS this null"),
-            TokenType::True => write!(f, "TRUE true null"),
-            TokenType::Var => write!(f, "VAR var null"),
-            TokenType::While => write!(f, "WHILE while null"),
-            TokenType::Number => {
-                let mut literal = String::new();
-                if self.lexeme.chars().all(|c| c.is_ascii_digit()) {
-                    literal = format!("{}.0", self.lexeme);
-                } else {
-                    if self.lexeme.contains(".") {
-                        if let Some((first, second)) = self.lexeme.split_once('.') {
-                            let trimmed_frac = second.trim_end_matches('0');
-                            if second.chars().all(|c| c == '0') || trimmed_frac.is_empty() {
-                                literal = format!("{}.0", first);
-                            } else { 
-                                literal = format!("{}.{}", first, trimmed_frac);
-                            }
-                        }
-                    } else {
-                        literal = self.lexeme.clone();
-                    }
-                }
-                write!(f, "NUMBER {} {}", self.lexeme, literal)
-            },
+            TokenType::And => write!(f, "AND {} null", self.lexeme),
+            TokenType::Class => write!(f, "CLASS {} null", self.lexeme),
+            TokenType::Else => write!(f, "ELSE {} null", self.lexeme),
+            TokenType::False => write!(f, "FALSE {} null", self.lexeme),
+            TokenType::For => write!(f, "FOR {} null", self.lexeme),
+            TokenType::Fun => write!(f, "FUN {} null", self.lexeme),
+            TokenType::If => write!(f, "IF {} null", self.lexeme),
+            TokenType::Nil => write!(f, "NIL {} null", self.lexeme),
+            TokenType::Or => write!(f, "OR {} null", self.lexeme),
+            TokenType::Print => write!(f, "PRINT {} null", self.lexeme),
+            TokenType::Return => write!(f, "RETURN {} null", self.lexeme),
+            TokenType::Super => write!(f, "SUPER {} null", self.lexeme),
+            TokenType::This => write!(f, "THIS {} null", self.lexeme),
+            TokenType::True => write!(f, "TRUE {} null", self.lexeme),
+            TokenType::Var => write!(f, "VAR {} null", self.lexeme),
+            TokenType::While => write!(f, "WHILE {} null", self.lexeme),
+            TokenType::Number => self.print_number(f),
             _ => write!(f, "unimplemented"),
         }
     }

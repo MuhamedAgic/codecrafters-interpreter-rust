@@ -1,5 +1,8 @@
-mod scanner;
-pub use scanner::*;
+mod tokenizer;
+mod parser;
+
+pub use tokenizer::*;
+pub use parser::*;
 
 use std::env;
 use std::fs;
@@ -33,7 +36,7 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
             }
 
             let mut error = false;
-            let mut scanner = Scanner::new(file_contents.clone());
+            let mut scanner = Tokenizer::new(file_contents.clone());
             for (line_nr, line) in file_contents.lines().enumerate() {
                 // reset func?
                 scanner.tokens.clear(); // elke token heeft een line dus dit is misschien niet nodig
@@ -59,6 +62,39 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
             }
             Ok(())
         }
+        "parse" => {
+            let file_contents = fs::read_to_string(filename).unwrap_or_else(|_| {
+                writeln!(io::stderr(), "Failed to read file {}", filename).unwrap();
+                String::new()
+            });
+
+            // Uncomment this block to pass the first stage
+            if file_contents.is_empty() {
+                println!("EOF  null");
+                return Ok(())
+            }
+
+            let mut error = false;
+            let mut scanner = Tokenizer::new(file_contents.clone());
+            for (line_nr, line) in file_contents.lines().enumerate() {
+                // reset func?
+                scanner.tokens.clear(); // elke token heeft een line dus dit is misschien niet nodig
+                scanner.source = line.chars().collect();
+                scanner.line = line_nr as u32 + 1;
+                scanner.curr_char_idx = 0;
+                scanner.start = 0;
+                if let Err(error_msg) = scanner.scan() {
+                    error = true;
+                }
+            }
+            
+            let mut parser = Parser::new(scanner);
+            let parse_result = parser.parse();
+            if parse_result.is_err() {
+                return Err(format!("Error while parsing file {}", filename));
+            }
+            Ok(())
+        },
         _ => {
             Err(format!("Unknown command {}", command))
         }
