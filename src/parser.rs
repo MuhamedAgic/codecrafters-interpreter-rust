@@ -159,11 +159,11 @@ impl Parser {
     }
 
     pub fn factor(&mut self) -> ExpressionType {
-        let expression = self.unary();
+        let mut expression = self.unary();
         while self.match_token_advance(&[TokenType::Slash, TokenType::Star]) {
             let operator = self.previous().unwrap().clone();
             let right = self.unary();
-            let expression = ExpressionType::BinaryExpression {
+            expression = ExpressionType::BinaryExpression {
                 left: Box::new(expression.clone()),
                 operator: operator,
                 right: Box::new(right.clone())
@@ -174,11 +174,11 @@ impl Parser {
 
 
     pub fn term(&mut self) -> ExpressionType {
-        let expression = self.factor();
+        let mut expression = self.factor();
         while self.match_token_advance(&[TokenType::Minus, TokenType::Plus]) {
             let operator = self.previous().unwrap().clone();
             let right = self.factor();
-            let expression = ExpressionType::BinaryExpression {
+            expression = ExpressionType::BinaryExpression {
                 left: Box::new(expression.clone()),
                 operator: operator,
                 right: Box::new(right.clone())
@@ -190,11 +190,11 @@ impl Parser {
 
 
     pub fn comparison(&mut self) -> ExpressionType {
-        let expression = self.term();
+        let mut expression = self.term();
         while self.match_token_advance(&[TokenType::Greater, TokenType::GreaterEqual, TokenType::Less, TokenType::LessEqual]) {
             let operator = self.previous().unwrap().clone();
             let right = self.term();
-            let expression = ExpressionType::BinaryExpression {
+            expression = ExpressionType::BinaryExpression {
                 left: Box::new(expression.clone()),
                 operator: operator,
                 right: Box::new(right)
@@ -209,11 +209,11 @@ impl Parser {
         // In that case, the equality() method effectively calls and returns comparison().
         // In that way, this method matches an equality operator **or anything of higher precedence**.
 
-        let expression = self.comparison();
+        let mut expression = self.comparison();
         while self.match_token_advance(&[TokenType::BangEqual, TokenType::EqualEqual]) {
             let operator = self.previous().unwrap().clone();
             let right = self.comparison();
-            let expression = ExpressionType::BinaryExpression {
+            expression = ExpressionType::BinaryExpression {
                 left: Box::new(expression.clone()),
                 operator: operator,
                 right: Box::new(right.clone())
@@ -256,9 +256,9 @@ fn print_expr(expr: &ExpressionType) {
             print!(")");
         }
         ExpressionType::BinaryExpression { left, operator, right } => {
-            print!("(binary");
+            print!("({} ", operator.lexeme);
             print_expr(left);
-            print!(" {} ", operator.lexeme);
+            print!(" ");
             print_expr(right);
             print!(")");
         }
