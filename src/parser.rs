@@ -238,7 +238,12 @@ impl Parser {
 fn print_expr(expr: &ExpressionType) {
     match expr {
         ExpressionType::LiteralExpression { value: token } => {
-            print!("{}", token.lexeme);
+            if token.token_type == TokenType::Number 
+            || token.token_type == TokenType::String {
+                print!("{}", token.literal);
+            } else {
+                print!("{}", token.lexeme);
+            }
         }
         ExpressionType::GroupingExpression { expression } => {
             print!("(group ");
