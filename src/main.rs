@@ -55,7 +55,6 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                     println!("{}", token);
                 }
             }
-            println!("EOF  null");
 
             if error {
                 return Err(format!("Error while scanning file {}", filename));
@@ -87,12 +86,12 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                     error = true;
                 }
             }
-            
+
             let mut parser = Parser::new(scanner);
-            let parse_result = parser.parse();
-            if parse_result.is_err() {
-                return Err(format!("Error while parsing file {}", filename));
-            }
+            parser.parse();
+            // if parse_result.is_err() {
+            //     return Err(format!("Error while parsing file {}", filename));
+            // }
             Ok(())
         },
         _ => {

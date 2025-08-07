@@ -88,7 +88,7 @@ pub struct Tokenizer {
 }
 
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Token {
     pub token_type: TokenType,
     pub lexeme: String,
@@ -135,7 +135,7 @@ impl Tokenizer {
         while self.curr_char_idx < self.source.len() {
             self.get_next_token();
         }
-
+        self.add_token(TokenType::Eof, "EOF", "null");
         match self.had_error {
             false => Ok(()),
             true => Err(String::from("Scanning error")),
@@ -365,6 +365,7 @@ impl std::fmt::Display for Token {
             TokenType::Var => write!(f, "VAR {} null", self.lexeme),
             TokenType::While => write!(f, "WHILE {} null", self.lexeme),
             TokenType::Number => write!(f, "NUMBER {} {}", self.lexeme, self.literal),
+            TokenType::Eof => write!(f, "{}  {}", self.lexeme, self.literal),
             _ => write!(f, "unimplemented"),
         }
     }
