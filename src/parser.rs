@@ -240,9 +240,9 @@ fn print_expr(expr: &ExpressionType) {
         ExpressionType::LiteralExpression { value: token } => {
             if token.token_type == TokenType::Number
             || token.token_type == TokenType::String {
-                print!("{})", token.literal);
+                print!("{}", token.literal);
             } else {
-                print!("{})", token.lexeme);
+                print!("{}", token.lexeme);
             }
         }
         ExpressionType::GroupingExpression { expression } => {
@@ -253,6 +253,7 @@ fn print_expr(expr: &ExpressionType) {
         ExpressionType::UnaryExpression { operator, right } => {
             print!("({} ", operator.lexeme);
             print_expr(right);
+            print!(")");
         }
         ExpressionType::BinaryExpression { left, operator, right } => {
             print!("(binary");
