@@ -56,7 +56,7 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                 }
             }
 
-            scanner.add_token(TokenType::Eof, "EOF", "null");
+            println!("EOF  null"); // hack
 
             if error {
                 return Err(format!("Error while scanning file {}", filename));
