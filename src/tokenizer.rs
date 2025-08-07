@@ -135,7 +135,7 @@ impl Tokenizer {
         while self.curr_char_idx < self.source.len() {
             self.get_next_token();
         }
-        self.add_token(TokenType::Eof, "EOF", "null");
+        
         match self.had_error {
             false => Ok(()),
             true => Err(String::from("Scanning error")),
@@ -152,7 +152,7 @@ impl Tokenizer {
         Some(curr_char)
     }
 
-    fn add_token(&mut self, token_type: TokenType, lexeme_text: &str, literal_text: &str) {
+    pub fn add_token(&mut self, token_type: TokenType, lexeme_text: &str, literal_text: &str) {
         let token = Token {
             token_type: token_type,
             lexeme: lexeme_text.to_string(),

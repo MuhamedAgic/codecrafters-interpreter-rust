@@ -56,6 +56,8 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                 }
             }
 
+            scanner.add_token(TokenType::Eof, "EOF", "null");
+
             if error {
                 return Err(format!("Error while scanning file {}", filename));
             }
@@ -86,6 +88,8 @@ fn process_file(command: &str, filename: &str) -> Result<(), String> {
                     error = true;
                 }
             }
+
+            scanner.add_token(TokenType::Eof, "EOF", "null");
 
             let mut parser = Parser::new(scanner);
             parser.parse();
