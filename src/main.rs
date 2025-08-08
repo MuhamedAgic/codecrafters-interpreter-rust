@@ -1,5 +1,6 @@
 mod tokenizer;
 mod parser;
+mod evaluator;
 
 pub use tokenizer::*;
 pub use parser::*;

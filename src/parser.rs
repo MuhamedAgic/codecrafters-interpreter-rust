@@ -1,4 +1,5 @@
 use crate::{Tokenizer, Token, TokenType};
+use std::process::exit;
 
 // The grammar
 
@@ -135,102 +136,110 @@ impl Parser {
             });
         }
         if self.match_token_advance(&[TokenType::LeftParen]) {
-            let expression = self.expression();
-            self.consume(TokenType::RightParen, "consuming right parentheses");
-            return Some(ExpressionType::GroupingExpression {
-                expression: Box::new(expression)
-            })
+            if let Some(expression) = self.expression() {
+                self.consume(TokenType::RightParen, "consuming right parentheses");
+                return Some(ExpressionType::GroupingExpression {
+                    expression: Box::new(expression)
+                });
+            } else {
+                return None;
+            }
         }
-        panic!("Expected expression");
+        eprintln!("[line {}] Error at '{}': Expected expression.",
+                  self.tokenizer.tokens.get(self.current).unwrap().line,
+                  self.tokenizer.tokens.get(self.current).unwrap().lexeme);
+        
+        exit(65);
 
         None
     }
 
-    pub fn unary(&mut self) -> ExpressionType {
+    pub fn unary(&mut self) -> Option<ExpressionType> {
         if self.match_token_advance(&[TokenType::Bang, TokenType::Minus]) {
             let operator = self.previous().unwrap().clone();
-            let right = self.unary();
-            return ExpressionType::UnaryExpression {
+            let right = self.unary().unwrap();
+            return Some(ExpressionType::UnaryExpression {
                 operator: operator.clone(),
                 right: Box::new(right)
-            };
+            });
         }
-        return self.primary().unwrap();
+        return self.primary();
     }
 
-    pub fn factor(&mut self) -> ExpressionType {
+    pub fn factor(&mut self) -> Option<ExpressionType> {
         let mut expression = self.unary();
         while self.match_token_advance(&[TokenType::Slash, TokenType::Star]) {
             let operator = self.previous().unwrap().clone();
             let right = self.unary();
-            expression = ExpressionType::BinaryExpression {
-                left: Box::new(expression.clone()),
+            expression = Some(ExpressionType::BinaryExpression {
+                left: Box::new(expression.clone().unwrap()),
                 operator: operator,
-                right: Box::new(right.clone())
-            };
+                right: Box::new(right.clone().unwrap())
+            });
         }
         expression
     }
 
 
-    pub fn term(&mut self) -> ExpressionType {
-        let mut expression = self.factor();
+    pub fn term(&mut self) -> Option<ExpressionType> {
+        let mut expression = self.factor()?;
         while self.match_token_advance(&[TokenType::Minus, TokenType::Plus]) {
             let operator = self.previous().unwrap().clone();
-            let right = self.factor();
-            expression = ExpressionType::BinaryExpression {
+            let right = self.factor()?;
+            expression = Some(ExpressionType::BinaryExpression {
                 left: Box::new(expression.clone()),
                 operator: operator,
                 right: Box::new(right.clone())
-            };
+            })?;
         }
-        expression
+        Some(expression)
     }
 
 
 
-    pub fn comparison(&mut self) -> ExpressionType {
+    pub fn comparison(&mut self) -> Option<ExpressionType> {
         let mut expression = self.term();
         while self.match_token_advance(&[TokenType::Greater, TokenType::GreaterEqual, TokenType::Less, TokenType::LessEqual]) {
-            let operator = self.previous().unwrap().clone();
-            let right = self.term();
-            expression = ExpressionType::BinaryExpression {
-                left: Box::new(expression.clone()),
+            let operator = self.previous()?.clone();
+            let right = self.term()?;
+            expression = Some(ExpressionType::BinaryExpression {
+                left: Box::new(expression.clone()?),
                 operator: operator,
                 right: Box::new(right)
-            };
+            });
         }
         expression
     }
 
 
-    pub fn equality(&mut self) -> ExpressionType {
+    pub fn equality(&mut self) -> Option<ExpressionType> {
         // Note that if the parser never encounters an equality operator, then it never enters the loop.
         // In that case, the equality() method effectively calls and returns comparison().
         // In that way, this method matches an equality operator **or anything of higher precedence**.
 
         let mut expression = self.comparison();
         while self.match_token_advance(&[TokenType::BangEqual, TokenType::EqualEqual]) {
-            let operator = self.previous().unwrap().clone();
+            let operator = self.previous()?.clone();
             let right = self.comparison();
-            expression = ExpressionType::BinaryExpression {
-                left: Box::new(expression.clone()),
+            expression = Some(ExpressionType::BinaryExpression {
+                left: Box::new(expression.clone()?),
                 operator: operator,
-                right: Box::new(right.clone())
-            };
+                right: Box::new(right.clone()?)
+            });
         }
         expression
     }
 
 
-    pub fn expression(&mut self) -> ExpressionType {
+    pub fn expression(&mut self) -> Option<ExpressionType> {
         return self.equality();
     }
 
 
     pub fn parse(&mut self) {
-        let expr = self.expression();
-        print_expr(&expr);
+        if let Some(expr) = self.expression() {
+            print_expr(&expr);
+        }
     }
 }
 
